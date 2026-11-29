@@ -8,7 +8,9 @@ import { groups, median, readPublished, table } from '../src/report.ts'
 import { exportResults, scan } from '../src/export.ts'
 import { coordinatorsOf, planOf, progress, status, writeLive } from '../src/live.ts'
 import type { Live } from '../src/live.ts'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { killUnder } from '../src/run.ts'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunResult } from '../src/report.ts'
@@ -764,4 +766,25 @@ test('export publishes only allowlisted fields of finished runs, and the scan re
   write('r1', { ...raw, acceptance: [{ name: 'mail ops@example.com', pass: true }] })
   assert.throws(() => exportResults(runs, fresh), /r1\.json: @, email/)
   assert.equal(existsSync(fresh), false)
+})
+
+test('killUnder kills what escaped every process group under the run dir, and nothing else', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ue-run-test-'))
+  const outside = mkdtempSync(join(tmpdir(), 'ue-other-'))
+  // setsid + a double fork: a server in its own session, reparented away from us, like a `background: true` dev server.
+  const start = (cwd: string) => {
+    const pidFile = join(cwd, 'pid')
+    spawnSync('setsid', ['sh', '-c', `sleep 60 & echo $! > ${pidFile}`], { cwd, stdio: 'ignore' })
+    return Number(readFileSync(pidFile, 'utf8'))
+  }
+  const ours = start(dir)
+  const theirs = start(outside)
+  const alive = (pid: number) => existsSync(`/proc/${pid}`) && !readFileSync(`/proc/${pid}/stat`, 'utf8').includes(') Z ')
+  rmSync(dir, { recursive: true }) // the cwd is now "(deleted)", as in the leak
+  assert.deepEqual(killUnder(dir), [ours])
+  for (let i = 0; i < 40 && alive(ours); i++) await new Promise((d) => setTimeout(d, 25))
+  assert.equal(alive(ours), false)
+  assert.equal(alive(theirs), true)
+  process.kill(theirs, 'SIGKILL')
+  rmSync(outside, { recursive: true })
 })

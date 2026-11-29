@@ -9,7 +9,7 @@
 import { execFileSync, spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { DatabaseSync } from 'node:sqlite'
 import { homedir } from 'node:os'
@@ -182,6 +182,30 @@ const claudeProjects = (tmp: string) => {
   const dir = join(homedir(), '.claude/projects')
   const prefix = tmp.replace(/[^a-zA-Z0-9]/g, '-')
   return existsSync(dir) ? readdirSync(dir).filter((n) => n.startsWith(prefix)).map((n) => join(dir, n)) : []
+}
+
+/**
+ * KILL every process of ours whose working directory or command line lies under `dir`, found through /proc. Ultimate
+ * starts each bash command in its own process group (a `background: true` dev server too), so stopping the server's
+ * group misses them; the run's tmp dir is what they all share. Returns the pids it killed.
+ */
+export function killUnder(dir: string) {
+  const killed: number[] = []
+  const under = (path: string) => path === dir || path.startsWith(`${dir}/`)
+  for (const name of readdirSync('/proc')) {
+    const pid = Number(name)
+    if (!Number.isInteger(pid) || pid <= 1 || pid === process.pid) continue
+    try {
+      const cwd = readlinkSync(`/proc/${pid}/cwd`).replace(/ \(deleted\)$/, '')
+      const args = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0')
+      if (!under(cwd) && !args.some(under)) continue
+      process.kill(pid, 'SIGKILL')
+      killed.push(pid)
+    } catch {
+      // gone meanwhile, or not ours to read
+    }
+  }
+  return killed
 }
 
 /** Delete a run's temporary folder and Claude Code's session logs for its paths. */
@@ -808,6 +832,12 @@ export async function run(options: RunOptions) {
     for (const peer of peers) peer.instance?.close()
     // Each step on its own: one failing must not keep the others from running.
     for (const child of groups) await stopGroup(child).catch((e) => log(`stopping ${child.pid}: ${e}`))
+    try {
+      const leaked = killUnder(tmp)
+      if (leaked.length) log(`killed ${leaked.length} leftover process(es) under ${tmp}: ${leaked.join(' ')}`)
+    } catch (e) {
+      log(`killing leftovers: ${e}`)
+    }
     process.off('SIGINT', onSignal)
     process.off('SIGTERM', onSignal)
     process.off('exit', killOnExit)
