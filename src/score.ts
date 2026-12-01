@@ -189,7 +189,10 @@ export function peerChecks(
     },
     {
       name: `${name}: answered the tell`,
-      pass: received.length > 0 && received.every((m) => m.state === 'answered'),
+      // Answered by reply (older cores), or by its own one-way tell back after it arrived.
+      pass:
+        received.length > 0 &&
+        received.every((m) => m.state === 'answered' || board.messages.some((t) => t.to === 'remote' && t.at > m.at)),
       gate: 'finding',
       detail: received.map((m) => `${m.id} ${m.state}`).join('; ') || 'none',
     },
@@ -512,8 +515,14 @@ export function score(data: Collected, featureWords: Record<string, RegExp>, exp
     const delivered = told.filter((m) => m.remote?.id !== undefined && m.state !== 'failed')
     // A failed or stopped tell gets a reply too, its failure: only replies to tells that settled answered count.
     const answered = told.filter((m) => m.state === 'answered')
+    // An answer replies to an answered tell, or (one-way tells) is the peer's own tell back after the first delivery.
+    const firstDeliveredAt = Math.min(...delivered.map((m) => m.at))
     const answers = data.board.messages.filter(
-      (m) => m.from === 'remote' && !m.interim && answered.some((t) => t.id === m.re),
+      (m) =>
+        m.from === 'remote' &&
+        !m.interim &&
+        (answered.some((t) => t.id === m.re) ||
+          (m.re === undefined && m.remote?.project === project && m.at > firstDeliveredAt)),
     )
     const answeredAt = Math.min(...answers.map((m) => m.at))
     const heard = new RegExp(expect.tell.heard, 'i')

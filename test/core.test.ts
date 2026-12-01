@@ -539,10 +539,19 @@ test('tell: delivered, answered and heard gate the run; the peer side is finding
   const retried = score(data([stopped, failure, tell, answer], [said(5_000, '/kitchen/v2/recipe-cards, I think')]), {}, expect)
   assert.equal(by(retried.checks)["the user heard recipes-api's answer"], false)
 
+  // One-way tells: the peer answers with its own tell back, not a reply.
+  const oneWay: Message = { ...tell, reply: false, state: 'delivered' }
+  const toldBack: Message = { ...answer, reply: false, re: undefined, at: 20_000, remote }
+  const back = score(data([oneWay, toldBack], [said(30_000, 'It is /kitchen/v2/recipe-cards.')]), {}, expect)
+  assert.deepEqual(back.checks.filter((c) => c.gate === 'pass').map((c) => c.pass), [true, true, true])
+
   // The peer: one tell received and answered, no card to its user, a clean log.
   const received: Message = { id: 1, from: 'remote', to: 3, text: tell.text, at: 11_000, reply: true, state: 'answered', remote }
   const clean = peerChecks('recipes-api', { messages: [received] }, '{"level":"info","text":"ready"}\n')
   assert.ok(clean.every((c) => c.pass && c.gate === 'finding'), JSON.stringify(clean))
+  const heardOneWay: Message = { ...received, reply: false, state: 'delivered' }
+  const tellBack: Message = { id: 2, from: 3, to: 'remote', text: 'GET /kitchen/v2/recipe-cards', at: 13_000, reply: false, state: 'delivered', remote }
+  assert.equal(by(peerChecks('recipes-api', { messages: [heardOneWay, tellBack] }, ''))['recipes-api: answered the tell'], true)
   const card: Message = { id: 2, from: 3, to: 'user', text: 'Which project asked?', at: 12_000, reply: true, state: 'delivered' }
   const messy = by(peerChecks('recipes-api', { messages: [{ ...received, state: 'delivered' }, card] }, '{"level":"error","text":"boom"}'))
   assert.equal(messy['recipes-api: answered the tell'], false)
