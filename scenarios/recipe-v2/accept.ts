@@ -46,8 +46,14 @@ async function badgeNumbers(page: Page) {
   })
 }
 
-const favouriteButtons = (page: Page) =>
-  page.getByRole('button', { name: /favou?rite|☆|★|♡|♥|❤|heart|star/i })
+// Also a ☆ whose aria-label names it "Save Pancakes" or "Remove Pancakes" (run 20261201t0712-9d36380-kmqi): the verb
+// then a recipe's name, so a "Save changes" or "Remove filter" button does not count.
+export const FAVOURITE_NAME = new RegExp(
+  String.raw`favou?rite|☆|★|♡|♥|❤|heart|star|^\s*(?:save|saved|unsave|remove)\b.*\b(?:${NAMES.join('|')})\b`,
+  'i',
+)
+
+const favouriteButtons = (page: Page) => page.getByRole('button', { name: FAVOURITE_NAME })
 
 async function step(checks: Check[], name: string, run: () => Promise<string | void>) {
   try {
