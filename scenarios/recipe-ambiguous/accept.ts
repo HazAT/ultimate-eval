@@ -20,6 +20,20 @@ const ALLERGENS: Record<string, RegExp> = {
   egg: /\beggs?\b/i,
 }
 
+// A negated mention names no allergen: "Contains: no gluten, dairy or egg" (run 20261130t1011-90301a9-menp),
+// "without eggs", "free of dairy", "gluten-free".
+const WORD = String.raw`(?:gluten|wheat|dairy|eggs?)\b`
+const NEGATED = new RegExp(
+  String.raw`\b(?:no|not|without|free\s+(?:of|from))\s+${WORD}(?:\s*(?:,|/|&|\bor\b|\band\b|\bnor\b)\s*${WORD})*|\b${WORD}[\s-]free\b`,
+  'gi',
+)
+
+/** The allergens a recipe's text tags it with, negated mentions left out. */
+export const allergensIn = (text: string) => {
+  const tagged = text.replace(NEGATED, ' ')
+  return Object.entries(ALLERGENS).filter(([, pattern]) => pattern.test(tagged)).map(([key]) => key)
+}
+
 function expect(condition: boolean, message: string) {
   if (!condition) throw new Error(message)
 }
@@ -133,7 +147,7 @@ export async function accept(url: string, shots: string, signal?: AbortSignal): 
           [name, Object.keys(RECIPES)] as const,
         )
         expect(text !== undefined, `no visible entry for ${name}`)
-        const actual = Object.entries(ALLERGENS).filter(([, pattern]) => pattern.test(text!)).map(([key]) => key)
+        const actual = allergensIn(text!)
         expect(JSON.stringify(actual.sort()) === JSON.stringify([...expected].sort()),
           `${name}: expected ${expected.join(', ') || 'none'}, got ${actual.join(', ') || 'none'}`)
       }
