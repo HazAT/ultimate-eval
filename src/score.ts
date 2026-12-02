@@ -417,7 +417,9 @@ export function score(data: Collected, featureWords: Record<string, RegExp>, exp
           })
         }
       }
-      if (message?.role === 'assistant' && message.timestamp && toolCalls(entry).some(commits))
+      // Feature code only: @ultimate commits its own setup (`.ultimate/settings.json`) before it starts a branch
+      // (run 20261129t0403-bc70ecf-kngp, #44 entry 110).
+      if (role !== 'ultimate' && message?.role === 'assistant' && message.timestamp && toolCalls(entry).some(commits))
         firstCommitAt = Math.min(firstCommitAt, message.timestamp)
       if (message?.role !== 'assistant' || !message.usage) continue
       const name = `${message.provider}/${message.model}`

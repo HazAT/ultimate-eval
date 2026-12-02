@@ -346,10 +346,13 @@ test('hard checks: an extra coordinator, the expected card, asked first, a landi
     ultimate: 2,
     firstPromptAt: 0,
     conversations: [
+      { id: 2, busy: false, title: '@ultimate' },
       { id: 10, busy: false, title: 'Search box' },
       { id: 11, busy: false, title: 'Add a tab icon (favicon)' },
     ],
     histories: {
+      // @ultimate commits its worktree setup before asking: no feature commit (run 20261129t0403-bc70ecf-kngp, #44).
+      2: [commitAt(30, 10_000)],
       1: [
         { id: 3, kind: 'lineage.branched', conversationId: 1, data: { branch: 10, intent: 'Search' } },
         { id: 4, kind: 'lineage.branched', conversationId: 1, data: { branch: 11 } },
