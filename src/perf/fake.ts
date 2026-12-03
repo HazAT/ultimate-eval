@@ -30,6 +30,9 @@ const textOf = (content: unknown): string =>
   typeof content === 'string' ? content
     : Array.isArray(content) ? content.map((part: { text?: string }) => part.text ?? '').join('') : ''
 
+// Ultimate since 7d5affb3 prefixes a person's message to the model with who sent it; the prompt itself follows.
+export const promptOf = (text: string) => text.replace(/^\[Sender: [^\n]*\]\n\n/, '')
+
 const chunk = (delta: object, finish: string | null = null) =>
   `data: ${JSON.stringify({
     id: 'f', object: 'chat.completion.chunk', created: 0, model: 'fake-1',
@@ -61,7 +64,7 @@ export async function startFake({ chunkMs, answer }: FakeOptions) {
     for await (const data of request) body += data
     const { messages } = JSON.parse(body) as { messages: { role: string; content: unknown }[] }
     const last = messages.at(-1)
-    timing.lastUserText = textOf(messages.findLast((message) => message.role === 'user')?.content)
+    timing.lastUserText = promptOf(textOf(messages.findLast((message) => message.role === 'user')?.content))
     const { text, chunks, tool } = answer(timing.lastUserText)
     const call = last?.role === 'user' ? tool : undefined
     const disconnected = new AbortController()

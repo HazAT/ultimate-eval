@@ -24,7 +24,10 @@ test('fake model sends paced OpenAI SSE chunks and records their timing', async 
     const response = await fetch(`${provider.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ messages: [{ role: 'user', content: [{ type: 'text', text: 'Measure this.' }] }] }),
+      // Ultimate names the sender before a person's message; the fake answers the prompt after it.
+      body: JSON.stringify({ messages: [{ role: 'user', content: [{
+        type: 'text', text: "[Sender: this machine's browser · desktop other · Thu 3 Dec 2026 03:06 Europe/Vienna]\n\nMeasure this.",
+      }] }] }),
     })
     assert.equal(response.status, 200)
     assert.match(response.headers.get('content-type') ?? '', /^text\/event-stream/)
