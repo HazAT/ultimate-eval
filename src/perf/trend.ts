@@ -59,6 +59,15 @@ export type TrendVersion = { key: string; evalCommits: string[]; evalDiff?: stri
 /** Files under src/perf/ that only read, report or export results: changing them does not change a measurement. */
 const REPORTING = new Set(['cli.ts', 'export.ts', 'measure-once.ts', 'report.ts', 'smoke.ts', 'trend.ts'])
 
+/**
+ * Measuring files whose exact new content counts as its old one: blob → blob it stands for. 4f810bd only strips a
+ * leading `[Sender: …]` line before fake.ts picks its reply (reply text and streaming rate unchanged), and Daniel
+ * decided (card 151) the trend continues as one line across it. Any other content of fake.ts is still a new version.
+ */
+const SAME_AS: Record<string, string> = {
+  '8c4cb2e8aa6ea19e9fe3f7a8634094664a1f2cd6': '1a9744b9594eb6e447c5bd08578838917dc7429f',
+}
+
 /** The measuring code at an eval commit: its src/perf/ files (but the reporting ones), package.json and the lockfile. */
 export function measuringCode(root: string, evalCommit: string) {
   pinned(evalCommit)
@@ -68,7 +77,7 @@ export function measuringCode(root: string, evalCommit: string) {
   const kept = tree.split('\n').filter((line) => {
     const path = line.split('\t')[1]
     return path && !(path.startsWith('src/perf/') && REPORTING.has(path.slice('src/perf/'.length)))
-  })
+  }).map((line) => line.replace(/\b[0-9a-f]{40}\b/, (blob) => SAME_AS[blob] ?? blob))
   return createHash('sha256').update(kept.join('\n')).digest('hex').slice(0, 16)
 }
 

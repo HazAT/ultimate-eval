@@ -81,3 +81,26 @@ test('the trend keeps eval versions apart, shows a failed metric as a gap, and p
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('4f810bd\'s fake.ts change keeps the measuring version, as Daniel decided; any other fake.ts change starts a new one', () => {
+  const root = mkdtempSync(join(tmpdir(), 'ue-trend-'))
+  try {
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
+    const at = (rev: string) => execFileSync('git', ['show', `${rev}:src/perf/fake.ts`], { encoding: 'utf8' })
+    git('init', '-q')
+    const commit = (text: string) => {
+      mkdirSync(join(root, 'src/perf'), { recursive: true })
+      writeFileSync(join(root, 'src/perf/fake.ts'), text)
+      git('add', '-A')
+      git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'fake')
+      return git('rev-parse', 'HEAD')
+    }
+    const before = commit(at('4f810bd~1'))
+    const after = commit(at('4f810bd'))
+    const later = commit(`${at('4f810bd')}\n// another change\n`)
+    assert.equal(measuringCode(root, before), measuringCode(root, after))
+    assert.notEqual(measuringCode(root, after), measuringCode(root, later))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
