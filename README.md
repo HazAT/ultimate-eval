@@ -66,7 +66,7 @@ harness versions and seed sizes separate. Changes under `src/`, `package.json`, 
 batch from starting unless `--dirty` is passed; such runs are grouped separately by their diff digest. Only an
 explicit export writes to `results/perf/`; results are pushed only with Daniel's approval.
 
-`pnpm install-nightly` links `systemd/ue-perf-nightly.{service,timer}` into the user manager: at 03:00 local time
+`pnpm install-nightly` installs `systemd/ue-perf-nightly.{service,timer}` into the user manager: at 03:00 local time
 (`Persistent=true` catches up after a sleep) it starts `pnpm eval perf --commit main --repeat 3 --name
 nightly-<YYYYMMDD>`.
 

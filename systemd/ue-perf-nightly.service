@@ -1,5 +1,5 @@
 # The nightly performance batch on Ultimate's main: starts the unit ue-perf-nightly-<YYYYMMDD> and returns.
-# That unit messages @ultimate when it ends (src/notify.ts). Installed by scripts/install-nightly.sh.
+# That unit messages @ultimate when it ends (src/notify.ts). Installed (copied) by scripts/install-nightly.sh.
 [Unit]
 Description=ultimate-eval nightly perf on main
 
