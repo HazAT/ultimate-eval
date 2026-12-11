@@ -17,7 +17,7 @@ Daniel's standing decision: run these at once, without asking (memory `ultimate-
 4. **No watcher:** when the unit ends (complete, stopped early or crashed with an error), the batch itself posts a short message into @ultimate's conversation (`src/notify.ts`), naming the batch and `pnpm eval ab --status <label>`. Your answer in this turn is "started, N runs, ~M min"; it is the only reply.
 5. **When that message arrives**, read `runs/ab-<label>.json` (`pnpm eval ab --status <label>` prints it). `complete: true` with `error` means it stopped early (preflight, cancel); not complete means the unit died: read the log tail.
    Then read each run's `runs/<id>/result.json`.
-6. **Report** with one-way `tools.tell({ project: <the asking project>, text, reply: false })`, since the done message no longer answers the request:
+6. **Report** with one-way `message {to: 'project:<the asking project>', machine?, text}`, since the done message no longer answers the request:
    - run ids per arm, pass/N, median minutes and cost;
    - each failure with `failure.reason` and `failure.stuck`;
    - board routing (pending replies, duplicates), `scorecard.watchdog`, real tool errors (`scorecard.toolErrorDetail.real`);
