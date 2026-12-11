@@ -8,7 +8,8 @@
   "scripts": {
     "eval": "node src/cli.ts",
     "check": "tsc -p .",
-    "test": "node --test test/"
+    "test": "node --test test/",
+    "install-nightly": "scripts/install-nightly.sh"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

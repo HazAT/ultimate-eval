@@ -4,6 +4,7 @@ import { existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readlinkSync,
 import { homedir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { batchName, errorText } from '../ab.ts'
+import { notifyEnv } from '../notify.ts'
 import { resolveCommit, ROOT } from '../run.ts'
 import { measure } from './browser.ts'
 import type { Sample } from './browser.ts'
@@ -80,6 +81,7 @@ export function launchPerf(options: Options) {
   execFileSync('systemd-run', [
     '--user', `--unit=${unit}`, `--working-directory=${ROOT}`,
     `--setenv=PATH=${process.env.PATH}`, `--setenv=HOME=${process.env.HOME}`,
+    ...notifyEnv(),
     `--property=StandardOutput=append:${log}`, `--property=StandardError=append:${log}`,
     process.execPath, 'src/cli.ts', 'perf', '--foreground', '--unit', unit, '--name', name,
     '--repeat', String(options.repeat), ...(options.small ? ['--small'] : []), ...(options.dirty ? ['--dirty'] : []),

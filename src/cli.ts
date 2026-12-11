@@ -14,6 +14,7 @@ import { parseArgs } from 'node:util'
 import { readdirSync } from 'node:fs'
 import { batchStatus, formatStatus, launchUnit, resolveBatch, runBatch } from './ab.ts'
 import { exportResults } from './export.ts'
+import { withNotice } from './notify.ts'
 import { preflight } from './preflight.ts'
 import { readPublished, readRuns, table } from './report.ts'
 import { rescore } from './rescore.ts'
@@ -95,11 +96,13 @@ if (perf) {
     ...(values.name ? { name: values.name } : {}),
   })
   if (values.foreground) {
-    const record = await runBatch({ ...batch, ...(values.unit ? { unit: values.unit } : {}) })
+    const record = await withNotice('ab', batch.name, values.unit, () =>
+      runBatch({ ...batch, ...(values.unit ? { unit: values.unit } : {}) }),
+    )
     process.exitCode = record.error ? 1 : 0
   } else {
     const { unit, record, log } = launchUnit(batch)
-    console.log(`started ${unit}\nwatch: systemctl --user is-active ${unit}  (then read ${record})\nprogress: pnpm eval ab --status ${batch.name}\nlog: ${log}`)
+    console.log(`started ${unit}\n@ultimate gets a message when it ends (then read ${record})\nprogress: pnpm eval ab --status ${batch.name}\nlog: ${log}`)
   }
 } else if (command === 'preflight') {
   const result = await preflight({

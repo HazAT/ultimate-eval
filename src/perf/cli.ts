@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
+import { withNotice } from '../notify.ts'
 import { ROOT } from '../run.ts'
 import { launchPerf, perfStatus, readPerf, resolvePerf, runPerf } from './batch.ts'
 import { exportPerf } from './export.ts'
@@ -35,11 +36,12 @@ export async function perfCli(args: string[]) {
     if (!values.commit?.length) throw new Error('perf needs at least one --commit')
     const batch = resolvePerf({ commits: values.commit, repeat, name: values.name, small: values.small, dirty: values.dirty })
     if (values.foreground) {
-      const record = await runPerf({ ...batch, ...(values.unit ? { unit: values.unit } : {}) })
+      const record = await withNotice('perf', batch.name, values.unit, () =>
+        runPerf({ ...batch, ...(values.unit ? { unit: values.unit } : {}) }))
       if (record.error) process.exitCode = 1
     } else {
       const { unit, record, log } = launchPerf(batch)
-      console.log(`started ${unit}\nwatch: systemctl --user is-active ${unit}  (then read ${record})\nprogress: pnpm eval perf --status ${batch.name}\nlog: ${log}`)
+      console.log(`started ${unit}\n@ultimate gets a message when it ends (then read ${record})\nprogress: pnpm eval perf --status ${batch.name}\nlog: ${log}`)
     }
   }
 }

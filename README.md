@@ -36,7 +36,7 @@ per scenario, `EVAL_PLAN=i/N` across the batch (Bench's status shows `run 2/4`).
 `ue-ab-<label>` so a host restart does not kill it (`--foreground` runs it in place), logging to
 `runs/ab-<label>.log`. `runs/ab-<label>.json` records it: preflight results, then each run (`id, arm, commit,
 scenario, pass, status, minutes, cost`), and `complete: true` once nothing more will run (`error` says why it stopped
-early). Watch `systemctl --user is-active ue-ab-<label>`, then read the record; never grep the log. The
+early). When the unit ends, it messages @ultimate (below); then read the record, never grep the log. The
 `run-ultimate-ab` skill is the runbook for @ultimate.
 
 ## Performance (`eval perf`)
@@ -65,6 +65,18 @@ By default the user unit `ue-perf-<name>` runs the batch, with its log and live 
 harness versions and seed sizes separate. Changes under `src/`, `package.json`, or `pnpm-lock.yaml` prevent a
 batch from starting unless `--dirty` is passed; such runs are grouped separately by their diff digest. Only an
 explicit export writes to `results/perf/`; results are pushed only with Daniel's approval.
+
+`pnpm install-nightly` links `systemd/ue-perf-nightly.{service,timer}` into the user manager: at 03:00 local time
+(`Persistent=true` catches up after a sleep) it starts `pnpm eval perf --commit main --repeat 3 --name
+nightly-<YYYYMMDD>`.
+
+## Done messages (`src/notify.ts`)
+
+When an `ab` or `perf` unit ends, complete or with an error, it posts one short message into @ultimate's conversation
+on the running Ultimate host: it asks the `subagents` extension's `standing` action for @ultimate's current
+conversation, then `POST /api/conversations/<id>/submit` with `whenBusy: 'followUp'` and `x-ultimate-source: app`.
+`UE_NOTIFY_URL` sets the host (default `http://127.0.0.1:4759`), `UE_NOTIFY=0` turns it off; both carry into the
+unit. Foreground batches never notify. A host that does not answer is logged in the batch log; the batch is unaffected.
 
 ## What one run does (`src/run.ts`)
 

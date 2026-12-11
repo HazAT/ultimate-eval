@@ -3,14 +3,15 @@
  * base and head alternating, `EVAL_PLAN=i/N` across the whole batch. Both commits pass preflight first, so a setup
  * that cannot run stops the batch before anything is spent. Unless `--foreground`, it starts itself as the user unit
  * `ue-ab-<name>`, which survives a restart of the Ultimate host. `runs/ab-<name>.json` records the batch: rewritten
- * after each run, `complete: true` once nothing more will run. Watch `systemctl --user is-active ue-ab-<name>`, then
- * read the record; never a log line.
+ * after each run, `complete: true` once nothing more will run. When the unit ends it messages @ultimate (notify.ts);
+ * then read the record, never a log line.
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { preflight } from './preflight.ts'
 import type { Preflight } from './preflight.ts'
+import { notifyEnv } from './notify.ts'
 import { resolveCommit, ROOT, run } from './run.ts'
 
 export type AbOptions = {
@@ -216,6 +217,7 @@ export function launchUnit(options: AbOptions & { name: string }) {
   execFileSync('systemd-run', [
     '--user', `--unit=${unit}`, `--working-directory=${ROOT}`,
     `--setenv=PATH=${process.env.PATH}`, `--setenv=HOME=${process.env.HOME}`,
+    ...notifyEnv(),
     `--property=StandardOutput=append:${log}`, `--property=StandardError=append:${log}`,
     process.execPath, ...args,
   ], { stdio: 'inherit' })
