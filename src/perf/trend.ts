@@ -68,7 +68,13 @@ const SAME_AS: Record<string, string> = {
   '8c4cb2e8aa6ea19e9fe3f7a8634094664a1f2cd6': '1a9744b9594eb6e447c5bd08578838917dc7429f',
 }
 
-/** The measuring code at an eval commit: its src/perf/ files (but the reporting ones), package.json and the lockfile. */
+/** Fields of package.json that change what is installed; scripts and the rest do not change a measurement. */
+const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies', 'pnpm', 'packageManager', 'engines']
+
+/**
+ * The measuring code at an eval commit: its src/perf/ files (but the reporting ones), the lockfile, and package.json
+ * only through its dependency fields (Daniel, card 184: 126feec's added script split the trend at the first v2 night).
+ */
 export function measuringCode(root: string, evalCommit: string) {
   pinned(evalCommit)
   const tree = execFileSync('git', ['ls-tree', '-r', evalCommit, '--', 'src/perf/', 'package.json', 'pnpm-lock.yaml'], {
@@ -77,8 +83,19 @@ export function measuringCode(root: string, evalCommit: string) {
   const kept = tree.split('\n').filter((line) => {
     const path = line.split('\t')[1]
     return path && !(path.startsWith('src/perf/') && REPORTING.has(path.slice('src/perf/'.length)))
-  }).map((line) => line.replace(/\b[0-9a-f]{40}\b/, (blob) => SAME_AS[blob] ?? blob))
+  }).map((line) => line.endsWith('\tpackage.json')
+    ? `package.json ${dependencyFields(root, evalCommit)}`
+    : line.replace(/\b[0-9a-f]{40}\b/, (blob) => SAME_AS[blob] ?? blob))
   return createHash('sha256').update(kept.join('\n')).digest('hex').slice(0, 16)
+}
+
+/** package.json's dependency fields at a commit, serialized with sorted keys; a missing field is an empty object. */
+const dependencyFields = (root: string, evalCommit: string) => {
+  const json = JSON.parse(execFileSync('git', ['show', `${evalCommit}:package.json`], { cwd: root, encoding: 'utf8' }))
+  const sorted = (value: unknown): unknown => value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted((value as Record<string, unknown>)[key])]))
+    : Array.isArray(value) ? value.map(sorted) : value
+  return JSON.stringify(DEPENDENCY_FIELDS.map((field) => [field, sorted(json[field] ?? {})]))
 }
 
 /** A commit pin from a record, checked before it reaches git as an argument. */

@@ -104,3 +104,24 @@ test('4f810bd\'s fake.ts change keeps the measuring version, as Daniel decided; 
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('package.json counts only through its dependency fields, as Daniel decided (card 184)', () => {
+  const root = mkdtempSync(join(tmpdir(), 'ue-trend-'))
+  try {
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
+    git('init', '-q')
+    const commit = (pkg: object) => {
+      writeFileSync(join(root, 'package.json'), JSON.stringify(pkg, null, 2))
+      git('add', '-A')
+      git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'pkg')
+      return git('rev-parse', 'HEAD')
+    }
+    const first = commit({ name: 'x', scripts: { a: 'a' }, dependencies: { b: '1', a: '1' } })
+    const scriptsOnly = commit({ name: 'x', scripts: { a: 'a', install: 'b' }, dependencies: { a: '1', b: '1' } })
+    const dependency = commit({ name: 'x', scripts: { a: 'a', install: 'b' }, dependencies: { a: '1', b: '2' } })
+    assert.equal(measuringCode(root, first), measuringCode(root, scriptsOnly))
+    assert.notEqual(measuringCode(root, scriptsOnly), measuringCode(root, dependency))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
