@@ -62,10 +62,12 @@ const REPORTING = new Set(['cli.ts', 'export.ts', 'measure-once.ts', 'report.ts'
 /**
  * Measuring files whose exact new content counts as its old one: blob → blob it stands for. 4f810bd only strips a
  * leading `[Sender: …]` line before fake.ts picks its reply (reply text and streaming rate unchanged), and Daniel
- * decided (card 151) the trend continues as one line across it. Any other content of fake.ts is still a new version.
+ * decided (card 151) the trend continues as one line across it. 126feec only passes notifyEnv() to systemd-run in
+ * batch.ts's launcher, and Daniel decided (card 190) it keeps the version too. Any other content is still a new version.
  */
 const SAME_AS: Record<string, string> = {
   '8c4cb2e8aa6ea19e9fe3f7a8634094664a1f2cd6': '1a9744b9594eb6e447c5bd08578838917dc7429f',
+  '108e89f1600704b42c0356c0e757d808603b9c52': 'efb23262ba8f506d9fbb09f40196fd9b6ba6766d',
 }
 
 /** Fields of package.json that change what is installed; scripts and the rest do not change a measurement. */
